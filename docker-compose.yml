@@ -1,0 +1,52 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        - VITE_API_URL=${VITE_API_URL:-}
+    container_name: app_frontend
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+      - "443:443"
+    depends_on:
+      - api
+    networks:
+      - app-network
+    volumes:
+      - ./ssl-certs:/etc/nginx/ssl:ro
+
+  api:
+    build: ./backend
+    container_name: app_api
+    ports:
+      - "${BACKEND_PORT:-4000}:4000"
+    environment:
+      PORT: 4000
+      MONGO_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-admin}:${MONGO_INITDB_ROOT_PASSWORD}@db:27017/${MONGO_INITDB_DATABASE:-appdb}?authSource=admin
+      JWT_SECRET: ${JWT_SECRET}
+      NODE_ENV: production
+    depends_on:
+      - db
+    networks:
+      - app-network
+
+  db:
+    image: mongo:7
+    container_name: app_db
+    volumes:
+      - mongo_data:/data/db
+      - ./backend/mongod.conf:/etc/mongod.conf
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-appdb}
+    command: [mongod, --config, /etc/mongod.conf]
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  mongo_data:
