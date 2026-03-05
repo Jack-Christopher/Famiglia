@@ -13,5 +13,5 @@ RUN rm -f /etc/nginx/nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx-main.conf /etc/nginx/nginx.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
-EXPOSE 80 443
+EXPOSE 3002
 CMD ["nginx", "-g", "daemon off;"]
