@@ -28,10 +28,10 @@ ENV_FILE=".env"
 BACKUP_DIR="backups"
 LOG_FILE="deploy.log"
 MAX_WAIT_HEALTH=90
-# Container names from docker-compose.yml
-API_CONTAINER="app_api"
-FRONTEND_CONTAINER="app_frontend"
-DB_CONTAINER="app_db"
+# Container names from docker-compose.yml (prefijo famiglia_ para VPS con varios proyectos)
+API_CONTAINER="famiglia_api"
+FRONTEND_CONTAINER="famiglia_frontend"
+DB_CONTAINER="famiglia_db"
 # Host ports (should match FRONTEND_PORT / BACKEND_PORT / MONGO_PORT in .env)
 API_PORT="${API_PORT:-5002}"
 FRONTEND_PORT="${FRONTEND_PORT:-3002}"

@@ -1,23 +1,25 @@
+# Famiglia: puertos por defecto 3002 (front), 5002 (api) para no colisionar con otros proyectos en el VPS.
+# Prefijo famiglia_ en contenedores, red y volumen.
 services:
   frontend:
     build:
       context: ./frontend
       args:
         - VITE_API_URL=${VITE_API_URL:-}
-    container_name: app_frontend
+    container_name: famiglia_frontend
     ports:
       - "${FRONTEND_PORT:-3002}:80"
       - "443:443"
     depends_on:
       - api
     networks:
-      - app-network
+      - famiglia_network
     volumes:
       - ./ssl-certs:/etc/nginx/ssl:ro
 
   api:
     build: ./backend
-    container_name: app_api
+    container_name: famiglia_api
     ports:
       - "${BACKEND_PORT:-5002}:4000"
     environment:
@@ -28,13 +30,13 @@ services:
     depends_on:
       - db
     networks:
-      - app-network
+      - famiglia_network
 
   db:
     image: mongo:7
-    container_name: app_db
+    container_name: famiglia_db
     volumes:
-      - mongo_data:/data/db
+      - famiglia_mongo_data:/data/db
       - ./backend/mongod.conf:/etc/mongod.conf
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-admin}
@@ -42,11 +44,13 @@ services:
       MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-appdb}
     command: [mongod, --config, /etc/mongod.conf]
     networks:
-      - app-network
+      - famiglia_network
 
 networks:
-  app-network:
+  famiglia_network:
+    name: famiglia_network
     driver: bridge
 
 volumes:
-  mongo_data:
+  famiglia_mongo_data:
+    name: famiglia_mongo_data
