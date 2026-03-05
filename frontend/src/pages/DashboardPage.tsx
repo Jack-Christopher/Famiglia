@@ -160,7 +160,7 @@ export default function DashboardPage() {
           ) : (
             <Grid container spacing={3}>
               {trees.map((tree) => (
-                <Grid item xs={12} sm={6} md={4} key={tree._id}>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={tree._id}>
                   <Card sx={{ height: "100%", borderRadius: 2 }}>
                     <CardActionArea
                       onClick={() => navigate(`/tree/${tree._id}`)}
