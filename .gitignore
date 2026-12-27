@@ -1,8 +1,18 @@
 node_modules/
 dist/
 .env
+.env.local
+.env.*.local
 *.log
 .DS_Store
 ssl-certs/*.pem
 .vscode/
 .idea/
+.firebase/
+firebase-debug.log*
+# Keep only README.md tracked; all other markdown stays local
+*.md
+!README.md
+docs/
+project.md
+GCP_MIGRATION_PLAN.md
