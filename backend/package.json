@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "migrate:up": "migrate-mongo up",
     "migrate:down": "migrate-mongo down",
-    "migrate:create": "migrate-mongo create"
+    "migrate:create": "migrate-mongo create",
+    "start:migrate": "migrate-mongo up"
   },
   "dependencies": {
     "express": "^5.0.0",

@@ -8,6 +8,7 @@ import {
   Edge,
   Connection,
   BackgroundVariant,
+  SelectionMode,
   useReactFlow
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
@@ -104,7 +105,7 @@ export default function TreeCanvas({
         onEdgeClick={onEdgeClick}
         nodeTypes={nodeTypes}
         fitView
-        selectionMode="full"
+        selectionMode={SelectionMode.Full}
         panOnDrag={true}
         selectionOnDrag={false}
         multiSelectionKeyCode="Shift"

@@ -1,6 +1,8 @@
+const { ensureCollection } = require("../ensureCollection");
+
 module.exports = {
   async up(db) {
-    await db.createCollection("events", {
+    await ensureCollection(db, "events", {
       validator: {
         $jsonSchema: {
           bsonType: "object",

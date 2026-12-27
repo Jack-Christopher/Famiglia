@@ -1,0 +1,107 @@
+substitutions:
+  _REGION: us-central1
+  _SERVICE_NAME: famiglia-api
+  _AR_REPO: famiglia
+  _RUN_SA: famiglia-run-sa@famiglia-519004.iam.gserviceaccount.com
+  _MIGRATE_JOB: famiglia-migrate
+
+steps:
+  # 1) Build + push backend image
+  - id: build-api
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - us-central1-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/api:${BUILD_ID}
+      - -t
+      - us-central1-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/api:latest
+      - ./backend
+
+  - id: push-api
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - --all-tags
+      - us-central1-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/api
+    waitFor: [build-api]
+
+  # 2) Deploy Cloud Run (Always Free: min 0, max 2, 512Mi)
+  - id: deploy-api
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE_NAME}
+      - --image=us-central1-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/api:${BUILD_ID}
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --ingress=all
+      - --port=8080
+      - --memory=512Mi
+      - --cpu=1
+      - --min-instances=0
+      - --max-instances=2
+      - --concurrency=80
+      - --timeout=60
+      - --service-account=${_RUN_SA}
+      - --set-env-vars=^@^NODE_ENV=production@CORS_ORIGINS=https://famiglia-519004.web.app,https://famiglia-519004.firebaseapp.com
+      - --set-secrets=MONGO_URI=MONGO_URI:latest,JWT_SECRET=JWT_SECRET:latest
+    waitFor: [push-api]
+
+  # Note: --allow-unauthenticated may warn "Setting IAM policy failed" under org policy.
+  # Ensure once (already done): gcloud run services add-iam-policy-binding famiglia-api \
+  #   --region=us-central1 --member=allUsers --role=roles/run.invoker
+
+  # 3) Create/update Cloud Run Job for migrations (manual execute; not run every build)
+  - id: upsert-migrate-job
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - jobs
+      - deploy
+      - ${_MIGRATE_JOB}
+      - --image=us-central1-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/api:${BUILD_ID}
+      - --region=${_REGION}
+      - --service-account=${_RUN_SA}
+      - --command=npm
+      - --args=run,migrate:up
+      - --set-env-vars=NODE_ENV=production
+      - --set-secrets=MONGO_URI=MONGO_URI:latest
+      - --max-retries=1
+      - --task-timeout=600s
+      - --memory=512Mi
+      - --cpu=1
+    waitFor: [push-api]
+
+  # 4) Build frontend without VITE_API_URL (relative /api)
+  - id: build-web
+    name: node:20-alpine
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        set -eu
+        cd frontend
+        npm ci
+        npm run build
+    waitFor: ["-"]
+
+  # 5) Deploy Firebase Hosting
+  - id: deploy-hosting
+    name: us-docker.pkg.dev/firebase-cli/us/firebase
+    args:
+      - deploy
+      - --project=${PROJECT_ID}
+      - --only=hosting
+      - --non-interactive
+    waitFor: [build-web, deploy-api]
+
+images:
+  - us-central1-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/api:${BUILD_ID}
+  - us-central1-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/api:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

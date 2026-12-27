@@ -6,6 +6,10 @@
 # Automates deployment of Famiglia (árbol genealógico) in production.
 # Handles: git pull, Docker rebuild, health checks, and optional migrations.
 #
+# Note: GCP production deploys via Cloud Build (`cloudbuild.yaml`), not this
+# script. Prefer: gcloud builds submit --config cloudbuild.yaml .
+# This script remains for VPS / local Docker Compose parity.
+#
 # Usage:
 #   ./deploy.sh              # Normal deployment (exits if no changes)
 #   ./deploy.sh --force      # Force deployment even if no changes detected

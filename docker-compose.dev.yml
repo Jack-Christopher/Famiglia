@@ -1,3 +1,4 @@
+# Dev parity with GCP: relative /api via Vite proxy, CORS allowlist, DB famiglia.
 services:
   frontend:
     build:
@@ -27,9 +28,11 @@ services:
       - "4000:4000"
     environment:
       PORT: 4000
-      MONGO_URI: mongodb://admin:password@db:27017/appdb?authSource=admin
+      HOST: "0.0.0.0"
+      MONGO_URI: mongodb://admin:password@db:27017/famiglia?authSource=admin
       JWT_SECRET: dev_secret_key_change_in_production_12345678901234567890
       NODE_ENV: development
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3002
     depends_on:
       - db
     networks:
@@ -42,7 +45,7 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: password
-      MONGO_INITDB_DATABASE: appdb
+      MONGO_INITDB_DATABASE: famiglia
     ports:
       - "27018:27017"
     networks:

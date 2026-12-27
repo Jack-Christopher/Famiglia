@@ -1,7 +1,9 @@
 import { memo } from "react"
-import { Handle, Position, NodeProps } from "@xyflow/react"
+import { Handle, Position, Node, NodeProps } from "@xyflow/react"
 
-function SpouseLabelNode(_props: NodeProps<{ label?: string }>) {
+type SpouseLabelFlowNode = Node<{ label?: string }, "spouseLabel">
+
+function SpouseLabelNode(_props: NodeProps<SpouseLabelFlowNode>) {
   return (
     <>
       <Handle type="target" position={Position.Left} id="left" />

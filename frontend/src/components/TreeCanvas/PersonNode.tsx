@@ -1,9 +1,9 @@
 import { memo } from "react"
-import { Handle, Position, NodeProps } from "@xyflow/react"
+import { Handle, Position, Node, NodeProps } from "@xyflow/react"
 import { Card, CardContent, Typography, Avatar, Box } from "@mui/material"
 import { format } from "date-fns"
 
-interface PersonNodeData {
+export type PersonNodeData = {
   label: string
   firstName: string
   lastName?: string
@@ -12,7 +12,9 @@ interface PersonNodeData {
   photo?: string
 }
 
-function PersonNode({ data }: NodeProps<PersonNodeData>) {
+type PersonFlowNode = Node<PersonNodeData, "person">
+
+function PersonNode({ data }: NodeProps<PersonFlowNode>) {
   const displayName = data.label || `${data.firstName} ${data.lastName || ""}`.trim()
 
   // Handles: hijos solo por arriba (target top); parejas/otros por laterales (source + target left/right).

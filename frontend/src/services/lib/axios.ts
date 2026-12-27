@@ -1,8 +1,9 @@
 import axios from "axios"
 import { useAuthStore } from "@/store/authStore"
 
+// Same-origin relative /api/... — works with Vite proxy, Nginx, and Firebase Hosting rewrites.
 const instance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? "",
+  baseURL: "",
 })
 
 instance.interceptors.request.use((config: any) => {

@@ -1,187 +1,88 @@
-# Genealogical Tree Designer
+# Famiglia
 
-A full-stack web application for designing and managing genealogical trees with a visual canvas interface, role-based collaboration, and Prolog-like relationship storage.
+Full-stack genealogical tree designer: visual canvas, JWT auth, and role-based collaboration.
 
-## Features
+**Production:** https://famiglia-519004.web.app  
+Architecture: Firebase Hosting (SPA + `/api/**` rewrite) → Cloud Run `famiglia-api` → MongoDB Atlas M0.
 
-- **Visual Tree Designer**: Interactive canvas using React Flow for creating and editing family trees
-- **Person Management**: Create, edit, and delete persons with photos, dates, and metadata
-- **Relationship Management**: Define relationships (parent, spouse, sibling, etc.) with visual connections
-- **Auto-Layout**: Three layout algorithms (hierarchical, radial, force-directed)
-- **Role-Based Collaboration**: Invite users with different roles (owner, admin, editor, viewer, suggester)
-- **Suggestion System**: Suggesters can propose changes that require approval
-- **Authentication**: JWT-based authentication with user registration
+## Tech stack
 
-## Tech Stack
+- **Backend:** Node.js 20, Express, TypeScript, Mongoose, JWT, migrate-mongo
+- **Frontend:** React 19, Vite, React Flow, MUI, Zustand, Axios (relative `/api`)
+- **Local:** Docker Compose (Nginx proxies `/api` like Hosting rewrites)
+- **GCP:** Cloud Build → Artifact Registry → Cloud Run + Firebase Hosting
 
-### Backend
-- Node.js + Express
-- TypeScript
-- MongoDB + Mongoose
-- JWT authentication
-- migrate-mongo for database migrations
+## Local setup (parity with GCP)
 
-### Frontend
-- React 19
-- TypeScript
-- Vite
-- React Flow (@xyflow/react)
-- Material-UI
-- Zustand for state management
-- Axios for API calls
-
-## Project Structure
-
-```
-proyecto/
-├── backend/
-│   ├── src/
-│   │   ├── config/          # Environment and DB config
-│   │   ├── database/
-│   │   │   ├── models/       # Mongoose models
-│   │   │   └── migrations/   # Database migrations
-│   │   ├── modules/          # Feature modules
-│   │   │   ├── auth/
-│   │   │   ├── tree/
-│   │   │   ├── person/
-│   │   │   ├── relationship/
-│   │   │   ├── treeMember/
-│   │   │   └── suggestion/
-│   │   └── shared/           # Shared utilities and middlewares
-│   ├── Dockerfile
-│   └── package.json
-├── frontend/
-│   ├── src/
-│   │   ├── components/       # React components
-│   │   ├── pages/            # Page components
-│   │   ├── routes/           # Routing configuration
-│   │   ├── services/         # API services
-│   │   ├── store/            # Zustand stores
-│   │   └── services/layout/  # Layout algorithms
-│   ├── Dockerfile
-│   └── package.json
-├── docker-compose.yml
-└── .env.example
-```
-
-## Getting Started
+Same contract as production: browser talks only to `/api/...` on the current origin. No `VITE_API_URL`.
 
 ### Prerequisites
 
 - Node.js 20+
-- Docker and Docker Compose (optional)
-- MongoDB (or use Docker)
+- Docker / Docker Compose (recommended)
+- Copy env: `cp .env.example .env` and set a long `JWT_SECRET` (≥ 32 chars)
 
-### Development Setup
+### Docker Compose (closest to production)
 
-1. **Clone the repository**
-
-2. **Backend Setup**
-```bash
-cd backend
-npm install
-cp ../.env.example ../.env
-# Edit .env with your MongoDB URI and JWT secret
-npm run dev
-```
-
-3. **Frontend Setup**
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-4. **Run Migrations**
-```bash
-cd backend
-npm run migrate:up
-```
-
-### Docker Setup
-
-1. **Create SSL certificates (for HTTPS)**
-```bash
-./scripts/create-self-signed-ssl.sh
-```
-
-2. **Set environment variables**
 ```bash
 cp .env.example .env
-# Edit .env with your values
-```
-
-3. **Build and run**
-```bash
+# edit JWT_SECRET and MONGO_INITDB_ROOT_PASSWORD
 docker compose build
 docker compose up -d
-```
-
-4. **Run migrations**
-```bash
 docker compose exec api npm run migrate:up
+
+curl -fsS http://localhost:5002/health
+curl -fsS http://localhost:3002/api/health
+# App: http://localhost:3002
 ```
 
-## API Endpoints
+Optional: point `MONGO_URI` in `.env` at Atlas `famiglia_test` to use the same DB engine as GCP.
 
-### Authentication
-- `POST /api/auth/login` - Login
-- `POST /api/auth/register` - Register
-- `GET /api/auth/profile` - Get user profile
+### Native dev (Vite proxy)
 
-### Trees
-- `GET /api/trees` - List user's accessible trees
-- `GET /api/trees/:id` - Get tree details
-- `POST /api/trees` - Create new tree
-- `PUT /api/trees/:id` - Update tree
-- `DELETE /api/trees/:id` - Delete tree
+```bash
+# terminal 1
+cd backend && npm ci && npm run migrate:up && npm run dev
 
-### Persons
-- `GET /api/persons?tree_id=:treeId` - List persons in tree
-- `GET /api/persons/:id` - Get person details
-- `POST /api/persons` - Create person
-- `PUT /api/persons/:id` - Update person
-- `PUT /api/persons/:id/position` - Update person position
-- `DELETE /api/persons/:id` - Delete person
+# terminal 2
+cd frontend && npm ci
+VITE_PROXY_TARGET=http://localhost:4000 npm run dev
+# App: http://localhost:3000 — Network tab should show /api/... same-origin
+```
 
-### Relationships
-- `GET /api/relationships?tree_id=:treeId` - List relationships
-- `GET /api/relationships/person/:personId` - Get person's relationships
-- `POST /api/relationships` - Create relationship
-- `PUT /api/relationships/:id` - Update relationship
-- `DELETE /api/relationships/:id` - Delete relationship
+Preview (build + proxy, like Hosting):
 
-### Tree Members
-- `GET /api/tree-members/tree/:tree_id` - List tree members
-- `POST /api/tree-members/tree/:tree_id/invite` - Invite user
-- `PUT /api/tree-members/tree/:tree_id/user/:user_id/role` - Update role
-- `DELETE /api/tree-members/tree/:tree_id/user/:user_id` - Remove member
+```bash
+cd frontend && npm run build
+VITE_PROXY_TARGET=http://localhost:4000 npm run preview
+```
 
-### Suggestions
-- `GET /api/suggestions?tree_id=:treeId` - List suggestions
-- `POST /api/suggestions` - Create suggestion
-- `POST /api/suggestions/:id/approve` - Approve suggestion
-- `POST /api/suggestions/:id/reject` - Reject suggestion
+## Production (GCP)
 
-## Data Model
+- **URL:** https://famiglia-519004.web.app
+- **Deploy:** push to `main` (GitHub Actions → Cloud Build) or `gcloud builds submit --config cloudbuild.yaml .`
+- **Migrations:** `gcloud run jobs execute famiglia-migrate --region=us-central1 --wait`
+- **Secrets:** `MONGO_URI`, `JWT_SECRET` in Secret Manager only
+- **Always Free knobs:** Cloud Run `min=0` / `max=2`, 512Mi; Artifact Registry cleanup keep 3
 
-### User
-- email, password, full_name, role, is_active
+After deploy, confirm:
 
-### Tree
-- user_id (owner), name, description, is_public, settings
+```bash
+curl -fsS https://famiglia-519004.web.app/
+curl -fsS https://famiglia-519004.web.app/api/health
+```
 
-### Person
-- tree_id, first_name, last_name, birth_date, death_date, gender, photos, notes, position
+## API (all under `/api`)
 
-### Relationship
-- tree_id, type, from_person_id, to_person_id, metadata, is_verified
-
-### TreeMember
-- tree_id, user_id, role (owner|admin|editor|viewer|suggester), invited_by
-
-### Suggestion
-- tree_id, person_id?, relationship_id?, type, data, suggested_by, status, reviewed_by
+| Area | Examples |
+|---|---|
+| Auth | `POST /api/auth/login`, `POST /api/auth/register`, `GET /api/auth/profile` |
+| Trees | `GET/POST /api/trees`, `GET/PUT/DELETE /api/trees/:id` |
+| Persons | `GET/POST /api/persons`, `PUT/DELETE /api/persons/:id` |
+| Relationships | `GET/POST /api/relationships`, `PUT/DELETE /api/relationships/:id` |
+| Members | `GET /api/tree-members/tree/:tree_id`, invite / role / remove |
+| Suggestions | create / approve / reject |
+| Health | `GET /health`, `GET /api/health` |
 
 ## License
 
