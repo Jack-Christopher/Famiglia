@@ -9,10 +9,19 @@ module.exports = {
     const users = await User.find({ _id: { $in: userIds } }).lean();
     const userMap = new Map(users.map((u: any) => [u._id.toString(), u]));
     
-    return members.map((m: any) => ({
-      ...m,
-      user: userMap.get(m.user_id.toString())
-    }));
+    return members.map((m: any) => {
+      const user: any = userMap.get(m.user_id.toString());
+      return {
+        ...m,
+        user: user
+          ? {
+              _id: user._id,
+              full_name: user.full_name,
+              email: user.email,
+            }
+          : null,
+      };
+    });
   },
 
   async findByUserId(userId: string) {

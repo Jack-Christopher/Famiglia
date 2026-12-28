@@ -9,6 +9,7 @@ import {
   MenuItem
 } from "@mui/material"
 import { createRelationship } from "@/services/api/relationship"
+import { createSuggestion } from "@/services/api/suggestion"
 import { useTreeStore } from "@/store/treeStore"
 import { useSnackbar } from "@/contexts/SnackbarContext"
 
@@ -18,6 +19,8 @@ interface RelationshipFormProps {
   treeId: string
   fromPersonId: string
   toPersonId: string
+  /** Si es true, crea una sugerencia en lugar de crear la relación directamente. */
+  suggestionMode?: boolean
 }
 
 const RELATIONSHIP_TYPES = [
@@ -38,7 +41,8 @@ export default function RelationshipForm({
   onClose,
   treeId,
   fromPersonId,
-  toPersonId
+  toPersonId,
+  suggestionMode = false
 }: RelationshipFormProps) {
   const [type, setType] = useState("parent")
   const [loading, setLoading] = useState(false)
@@ -50,17 +54,33 @@ export default function RelationshipForm({
     setLoading(true)
 
     try {
-      await createRelationship({
-        tree_id: treeId,
-        type,
-        from_person_id: fromPersonId,
-        to_person_id: toPersonId
-      })
+      if (suggestionMode) {
+        await createSuggestion({
+          tree_id: treeId,
+          type: "create",
+          entity: "relationship",
+          data: {
+            type,
+            from_person_id: fromPersonId,
+            to_person_id: toPersonId
+          }
+        })
+        onClose()
+        setType("parent")
+        showSuccess("Sugerencia de relación enviada para revisión")
+      } else {
+        await createRelationship({
+          tree_id: treeId,
+          type,
+          from_person_id: fromPersonId,
+          to_person_id: toPersonId
+        })
 
-      await loadTree(treeId)
-      onClose()
-      setType("parent")
-      showSuccess("Relación creada correctamente")
+        await loadTree(treeId)
+        onClose()
+        setType("parent")
+        showSuccess("Relación creada correctamente")
+      }
     } catch (error: any) {
       console.error("Failed to create relationship", error)
       showError(error.response?.data?.message || "Error al crear la relación")
@@ -72,7 +92,7 @@ export default function RelationshipForm({
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <form onSubmit={handleSubmit}>
-        <DialogTitle>Crear relación</DialogTitle>
+        <DialogTitle>{suggestionMode ? "Sugerir nueva relación" : "Crear relación"}</DialogTitle>
         <DialogContent>
           <TextField
             select
@@ -93,7 +113,7 @@ export default function RelationshipForm({
         <DialogActions>
           <Button onClick={onClose}>Cancelar</Button>
           <Button type="submit" variant="contained" disabled={loading}>
-            Crear
+            {suggestionMode ? "Enviar sugerencia" : "Crear"}
           </Button>
         </DialogActions>
       </form>

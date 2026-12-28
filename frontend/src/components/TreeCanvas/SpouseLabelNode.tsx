@@ -12,7 +12,8 @@ function SpouseLabelNode(_props: NodeProps<SpouseLabelFlowNode>) {
           width: 20,
           height: 20,
           borderRadius: "50%",
-          backgroundColor: "#9e9e9e",
+          backgroundColor: "#E0A33E",
+          boxShadow: "0 0 0 3px rgba(224, 163, 62, 0.25)",
           margin: "0 auto"
         }}
       />

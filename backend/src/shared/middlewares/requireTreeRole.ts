@@ -1,44 +1,44 @@
 const Tree = require("../../database/models/Tree");
 const TreeMember = require("../../database/models/TreeMember");
+const AppError = require("../errors/AppError");
+const { resolveTreeId } = require("./requireTreeAccess");
 
 const ROLE_HIERARCHY: Record<string, number> = {
-  'viewer': 1,
-  'suggester': 2,
-  'editor': 3,
-  'admin': 4,
-  'owner': 5
+  viewer: 1,
+  suggester: 2,
+  editor: 3,
+  admin: 4,
+  owner: 5,
 };
 
 module.exports = function requireTreeRole(minRole: string) {
-  return async function (req: any, res: any, next: any) {
+  return async function (req: any, _res: any, next: any) {
     try {
       const userId = req.user?.id;
       if (!userId) {
-        return res.status(401).json({ success: false, message: "Unauthorized", code: "UNAUTHORIZED" });
+        throw new AppError(401, "Unauthorized", "UNAUTHORIZED");
       }
 
-      const treeId = req.params.tree_id || req.params.id || req.body.tree_id || req.query.tree_id;
+      const treeId = resolveTreeId(req);
       if (!treeId) {
-        return res.status(400).json({ success: false, message: "tree_id is required", code: "MISSING_TREE_ID" });
+        throw new AppError(400, "tree_id is required", "MISSING_TREE_ID");
       }
 
       const tree = await Tree.findById(treeId);
       if (!tree) {
-        return res.status(404).json({ success: false, message: "Tree not found", code: "TREE_NOT_FOUND" });
+        throw new AppError(404, "Tree not found", "TREE_NOT_FOUND");
       }
 
       let userRole: string;
       let roleLevel: number;
 
-      // Check if user is owner
       if (tree.user_id.toString() === userId) {
-        userRole = 'owner';
-        roleLevel = ROLE_HIERARCHY['owner'];
+        userRole = "owner";
+        roleLevel = ROLE_HIERARCHY.owner;
       } else {
-        // Check if user is member
         const member = await TreeMember.findOne({ tree_id: treeId, user_id: userId });
         if (!member) {
-          return res.status(403).json({ success: false, message: "Access denied to this tree", code: "FORBIDDEN" });
+          throw new AppError(403, "Access denied to this tree", "FORBIDDEN");
         }
         userRole = member.role;
         roleLevel = ROLE_HIERARCHY[member.role] || 0;
@@ -46,18 +46,22 @@ module.exports = function requireTreeRole(minRole: string) {
 
       const requiredLevel = ROLE_HIERARCHY[minRole] || 0;
       if (roleLevel < requiredLevel) {
-        return res.status(403).json({
-          success: false,
-          message: `Requires ${minRole} role or higher. Current role: ${userRole}`,
-          code: "INSUFFICIENT_PERMISSIONS"
-        });
+        throw new AppError(
+          403,
+          `Requires ${minRole} role or higher. Current role: ${userRole}`,
+          "INSUFFICIENT_PERMISSIONS"
+        );
       }
 
       req.tree = tree;
+      req.treeId = treeId;
       req.treeRole = userRole;
       return next();
-    } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message || "Internal server error", code: "INTERNAL_ERROR" });
+    } catch (error) {
+      return next(error);
     }
   };
 };
+
+module.exports.ROLE_HIERARCHY = ROLE_HIERARCHY;
+export {};

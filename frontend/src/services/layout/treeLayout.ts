@@ -15,170 +15,253 @@ export function hierarchicalLayout(
 ): Node[] {
   const {
     width = 1200,
-    height = 800,
     nodeWidth = 200,
     nodeHeight = 100,
     spacing = { x: 250, y: 150 }
   } = options
 
-  // Build parent-child map
-  const childrenMap = new Map<string, string[]>()
-  const parentMap = new Map<string, string>()
-  const rootNodes: string[] = []
+  const coupleNodeWidth = 24
+  const siblingGap = Math.max(48, spacing.x * 0.6)
+  const nodeById = new Map(nodes.map((node) => [node.id, node]))
+
+  interface CoupleUnit {
+    id: string
+    members: [string, string]
+  }
+
+  // Detect canonical couples from "spouseLabel" nodes and their incoming edges.
+  const coupleUnits: CoupleUnit[] = []
+  const coupleMemberIds = new Set<string>()
+  const canonicalCoupleNodeIds = new Set<string>()
+
+  nodes.forEach((node) => {
+    if (node.type !== "spouseLabel") return
+    const members: string[] = []
+    edges.forEach((edge) => {
+      if (edge.target !== node.id) return
+      const sourceId = String(edge.source)
+      const sourceNode = nodeById.get(sourceId)
+      if (!sourceNode || sourceNode.type === "spouseLabel") return
+      if (!members.includes(sourceId)) members.push(sourceId)
+    })
+    if (members.length < 2) return
+    const [a, b] = members
+    if (coupleMemberIds.has(a) || coupleMemberIds.has(b)) return
+    const unit: CoupleUnit = { id: node.id, members: [a, b] }
+    coupleUnits.push(unit)
+    canonicalCoupleNodeIds.add(node.id)
+    coupleMemberIds.add(a)
+    coupleMemberIds.add(b)
+  })
+
+  interface LayoutUnit {
+    id: string
+    kind: "single" | "couple"
+    nodeId?: string
+    couple?: CoupleUnit
+  }
+
+  const units = new Map<string, LayoutUnit>()
+  const unitOrder: string[] = []
+  const unitByPersonId = new Map<string, string>()
+
+  const addUnit = (unit: LayoutUnit) => {
+    if (units.has(unit.id)) return
+    units.set(unit.id, unit)
+    unitOrder.push(unit.id)
+  }
+
+  // Reserve canonical couple units first so members map to them regardless of node order.
+  coupleUnits.forEach((couple) => {
+    addUnit({ id: couple.id, kind: "couple", couple })
+    couple.members.forEach((memberId) => unitByPersonId.set(memberId, couple.id))
+  })
+
+  nodes.forEach((node) => {
+    if (node.type === "spouseLabel") {
+      if (canonicalCoupleNodeIds.has(node.id)) return
+      addUnit({ id: node.id, kind: "single", nodeId: node.id })
+      return
+    }
+    const coupleUnitId = unitByPersonId.get(node.id)
+    if (coupleUnitId) return
+    addUnit({ id: node.id, kind: "single", nodeId: node.id })
+  })
+
+  const unitForNodeId = (nodeId: string): string | null => {
+    const mapped = unitByPersonId.get(nodeId)
+    if (mapped) return mapped
+    return units.has(nodeId) ? nodeId : null
+  }
+
+  const parentChildren = new Map<string, Set<string>>()
+  const childParents = new Map<string, Set<string>>()
+  unitOrder.forEach((unitId) => {
+    parentChildren.set(unitId, new Set())
+    childParents.set(unitId, new Set())
+  })
 
   edges.forEach((edge) => {
     const relType = (edge as any).data?.relationshipType
     const isParent = relType === "parent" || edge.label === "parent"
     const isChild = relType === "child" || edge.label === "child"
-    if (isParent || isChild) {
-      const parentId = isParent ? edge.source : edge.target
-      const childId = isParent ? edge.target : edge.source
-
-      if (!childrenMap.has(parentId)) {
-        childrenMap.set(parentId, [])
-      }
-      childrenMap.get(parentId)!.push(childId)
-      parentMap.set(childId, parentId)
-    }
+    if (!isParent && !isChild) return
+    const parentNodeId = String(isParent ? edge.source : edge.target)
+    const childNodeId = String(isParent ? edge.target : edge.source)
+    const parentUnit = unitForNodeId(parentNodeId)
+    const childUnit = unitForNodeId(childNodeId)
+    if (!parentUnit || !childUnit || parentUnit === childUnit) return
+    parentChildren.get(parentUnit)!.add(childUnit)
+    childParents.get(childUnit)!.add(parentUnit)
   })
 
-  // Parejas: nodo "Esposos" tiene dos entradas (los dos cónyuges)
-  const coupleToSpouses = new Map<string, [string, string]>()
-  edges.forEach((edge) => {
-    const targetNode = nodes.find((n) => n.id === edge.target)
-    if (targetNode?.type === "spouseLabel") {
-      const src = String(edge.source)
-      if (!coupleToSpouses.has(edge.target)) {
-        coupleToSpouses.set(edge.target, [src, ""])
-      } else {
-        const pair = coupleToSpouses.get(edge.target)!
-        if (pair[1] === "") pair[1] = src
-      }
-    }
+  const unitIndex = new Map(unitOrder.map((id, index) => [id, index]))
+  const sortByUnitOrder = (ids: Iterable<string>) =>
+    Array.from(ids).sort((a, b) => (unitIndex.get(a) ?? 0) - (unitIndex.get(b) ?? 0))
+
+  // Longest-path generation assignment: spouses always share one generation.
+  const levels = new Map<string, number>()
+  const remainingParents = new Map<string, number>()
+  unitOrder.forEach((id) => {
+    levels.set(id, 0)
+    remainingParents.set(id, childParents.get(id)?.size ?? 0)
   })
 
-  // Raíces: nodos sin padre en el mapa parent-child
-  nodes.forEach((node) => {
-    if (!parentMap.has(node.id)) {
-      rootNodes.push(node.id)
-    }
-  })
-
-  if (rootNodes.length === 0 && nodes.length > 0) {
-    rootNodes.push(nodes[0].id)
-  }
-
-  const positioned = new Set<string>()
-  const result: Node[] = []
-
-  // Unidades de nivel 0: solos o grupo (esposo, nodo Esposos, esposa)
-  type LevelUnit = { type: "single"; id: string } | { type: "couple"; coupleId: string; ids: [string, string, string] }
-  const level0Units: LevelUnit[] = []
-  const inCouple = new Set<string>()
-  coupleToSpouses.forEach(([id1, id2], coupleId) => {
-    if (!id2) return
-    inCouple.add(id1)
-    inCouple.add(id2)
-    inCouple.add(coupleId)
-    level0Units.push({ type: "couple", coupleId, ids: [id1, coupleId, id2] })
-  })
-  rootNodes.forEach((id) => {
-    if (!inCouple.has(id)) level0Units.push({ type: "single", id })
-  })
-
-  const coupleNodeWidth = 24
-
-  function positionNode(
-    nodeId: string,
-    level: number,
-    index: number,
-    totalInLevel: number,
-    slotStart?: number,
-    slotEnd?: number
-  ) {
-    if (positioned.has(nodeId)) return
-    const node = nodes.find((n) => n.id === nodeId)
-    if (!node) return
-    const y = level * spacing.y + 100
-    let x: number
-    if (slotStart != null && slotEnd != null && slotEnd > slotStart) {
-      const slotWidth = slotEnd - slotStart
-      x = slotStart + (slotWidth / (totalInLevel + 1)) * (index + 1) - nodeWidth / 2
-    } else {
-      x = (width / (totalInLevel + 1)) * (index + 1) - nodeWidth / 2
-    }
-    result.push({ ...node, position: { x, y } })
-    positioned.add(nodeId)
-    const children = childrenMap.get(nodeId) || []
-    const childSlotStart = slotStart ?? 0
-    const childSlotEnd = slotEnd ?? width
-    children.forEach((childId, childIndex) => {
-      positionNode(childId, level + 1, childIndex, children.length, childSlotStart, childSlotEnd)
+  const queue = unitOrder.filter((id) => (remainingParents.get(id) ?? 0) === 0)
+  const processed = new Set<string>()
+  let queueCursor = 0
+  while (queueCursor < queue.length) {
+    const current = queue[queueCursor++]
+    processed.add(current)
+    sortByUnitOrder(parentChildren.get(current) ?? []).forEach((childId) => {
+      levels.set(childId, Math.max(levels.get(childId) ?? 0, (levels.get(current) ?? 0) + 1))
+      const nextRemaining = (remainingParents.get(childId) ?? 1) - 1
+      remainingParents.set(childId, nextRemaining)
+      if (nextRemaining === 0) queue.push(childId)
     })
   }
 
-  function placeLevel0() {
-    const totalUnits = level0Units.length
-    level0Units.forEach((unit, unitIndex) => {
-      const y = 100
-      if (unit.type === "single") {
-        const node = nodes.find((n) => n.id === unit.id)
-        if (node && !positioned.has(unit.id)) {
-          const x = (width / (totalUnits + 1)) * (unitIndex + 1) - nodeWidth / 2
-          const slotStart = x
-          const slotEnd = x + nodeWidth
-          result.push({ ...node, position: { x, y } })
-          positioned.add(unit.id)
-          const children = childrenMap.get(unit.id) || []
-          children.forEach((childId, childIndex) => {
-            positionNode(childId, 1, childIndex, children.length, slotStart, slotEnd)
-          })
-        }
-      } else {
-        const [id1, coupleId, id2] = unit.ids
-        const n1 = nodes.find((n) => n.id === id1)
-        const n2 = nodes.find((n) => n.id === id2)
-        const nc = nodes.find((n) => n.id === coupleId)
-        const unitWidth = nodeWidth * 2 + spacing.x + coupleNodeWidth
-        const baseX = (width / (totalUnits + 1)) * (unitIndex + 1) - unitWidth / 2
-        const slotStart = baseX
-        const slotEnd = baseX + unitWidth
-        if (n1 && !positioned.has(id1)) {
-          result.push({ ...n1, position: { x: baseX, y } })
-          positioned.add(id1)
-        }
-        if (nc && !positioned.has(coupleId)) {
-          result.push({ ...nc, position: { x: baseX + nodeWidth + spacing.x / 2, y } })
-          positioned.add(coupleId)
-        }
-        if (n2 && !positioned.has(id2)) {
-          result.push({ ...n2, position: { x: baseX + nodeWidth + spacing.x + coupleNodeWidth, y } })
-          positioned.add(id2)
-        }
-        const children = childrenMap.get(coupleId) || []
-        children.forEach((childId, childIndex) => {
-          positionNode(childId, 1, childIndex, children.length, slotStart, slotEnd)
+  // Defensive handling of malformed cycles: never loop forever.
+  let guard = 0
+  while (processed.size < unitOrder.length && guard < unitOrder.length) {
+    guard += 1
+    let changed = false
+    unitOrder.forEach((id) => {
+      if (processed.has(id)) return
+      const parents = childParents.get(id) ?? new Set<string>()
+      if (parents.size === 0) {
+        processed.add(id)
+        return
+      }
+      const nextLevel =
+        Math.max(...Array.from(parents, (parentId) => levels.get(parentId) ?? 0)) + 1
+      if ((levels.get(id) ?? 0) < nextLevel) {
+        levels.set(id, nextLevel)
+        changed = true
+      }
+    })
+    if (!changed) break
+  }
+
+  // Each unit belongs to one layout tree via its first parent to avoid duplicates.
+  const layoutChildren = new Map<string, string[]>()
+  const primaryParent = new Map<string, string>()
+  unitOrder.forEach((parentId) => {
+    sortByUnitOrder(parentChildren.get(parentId) ?? []).forEach((childId) => {
+      if (primaryParent.has(childId)) return
+      primaryParent.set(childId, parentId)
+      if (!layoutChildren.has(parentId)) layoutChildren.set(parentId, [])
+      layoutChildren.get(parentId)!.push(childId)
+    })
+  })
+
+  const roots = unitOrder.filter((id) => !primaryParent.has(id))
+
+  const ownWidth = (unit: LayoutUnit): number => {
+    if (unit.kind === "couple") return nodeWidth * 2 + spacing.x + coupleNodeWidth
+    const node = unit.nodeId ? nodeById.get(unit.nodeId) : undefined
+    if (node?.type === "spouseLabel") return coupleNodeWidth
+    return nodeWidth
+  }
+
+  const subtreeWidths = new Map<string, number>()
+  const subtreeWidth = (unitId: string): number => {
+    const cached = subtreeWidths.get(unitId)
+    if (cached != null) return cached
+    const unit = units.get(unitId)
+    if (!unit) return 0
+    const children = layoutChildren.get(unitId) ?? []
+    let total = ownWidth(unit)
+    if (children.length > 0) {
+      const childrenTotal =
+        children.reduce((sum, childId) => sum + subtreeWidth(childId), 0) +
+        siblingGap * (children.length - 1)
+      total = Math.max(total, childrenTotal)
+    }
+    subtreeWidths.set(unitId, total)
+    return total
+  }
+
+  const positions = new Map<string, { x: number; y: number }>()
+
+  const place = (unitId: string, spanStart: number, spanWidth: number) => {
+    const unit = units.get(unitId)
+    if (!unit) return
+    const level = levels.get(unitId) ?? 0
+    const y = 100 + level * spacing.y
+    const widthOfUnit = ownWidth(unit)
+    const x = spanStart + (spanWidth - widthOfUnit) / 2
+
+    if (unit.kind === "couple" && unit.couple) {
+      const [firstId, secondId] = unit.couple.members
+      if (nodeById.has(firstId)) positions.set(firstId, { x, y })
+      if (nodeById.has(unit.couple.id)) {
+        positions.set(unit.couple.id, {
+          x: x + nodeWidth + spacing.x / 2,
+          y: y + Math.max(0, nodeHeight / 2 - 10)
         })
       }
+      if (nodeById.has(secondId)) {
+        positions.set(secondId, {
+          x: x + nodeWidth + spacing.x + coupleNodeWidth,
+          y
+        })
+      }
+    } else if (unit.nodeId) {
+      positions.set(unit.nodeId, { x, y })
+    }
+
+    const children = layoutChildren.get(unitId) ?? []
+    if (children.length === 0) return
+    const childrenTotal =
+      children.reduce((sum, childId) => sum + subtreeWidth(childId), 0) +
+      siblingGap * (children.length - 1)
+    let cursor = spanStart + (spanWidth - childrenTotal) / 2
+    children.forEach((childId) => {
+      const childWidth = subtreeWidth(childId)
+      place(childId, cursor, childWidth)
+      cursor += childWidth + siblingGap
     })
   }
 
-  placeLevel0()
-
-  // Position remaining nodes (not in tree structure)
-  nodes.forEach((node) => {
-    if (!positioned.has(node.id)) {
-      result.push({
-        ...node,
-        position: {
-          x: Math.random() * (width - nodeWidth),
-          y: Math.random() * (height - nodeHeight)
-        }
-      })
-    }
+  const totalRootWidth =
+    roots.reduce((sum, rootId) => sum + subtreeWidth(rootId), 0) +
+    siblingGap * Math.max(0, roots.length - 1)
+  let cursor = totalRootWidth < width ? (width - totalRootWidth) / 2 : 0
+  roots.forEach((rootId) => {
+    const rootWidth = subtreeWidth(rootId)
+    place(rootId, cursor, rootWidth)
+    cursor += rootWidth + siblingGap
   })
 
-  return result
+  return nodes.map((node, index) => ({
+    ...node,
+    position:
+      positions.get(node.id) ?? {
+        x: 60 + (index % 4) * spacing.x,
+        y: 100 + ((levels.get(node.id) ?? 0) + 1) * spacing.y
+      }
+  }))
 }
 
 export function radialLayout(
@@ -272,19 +355,18 @@ export function radialLayout(
     level++
   }
 
-  // Position remaining nodes
-  nodes.forEach((node) => {
-    if (!positioned.has(node.id)) {
-      const angle = Math.random() * 2 * Math.PI
-      const radius = level * spacing.x
-      result.push({
-        ...node,
-        position: {
-          x: centerX + radius * Math.cos(angle),
-          y: centerY + radius * Math.sin(angle)
-        }
-      })
-    }
+  // Position remaining nodes deterministically around the next ring.
+  const remaining = nodes.filter((node) => !positioned.has(node.id))
+  remaining.forEach((node, index) => {
+    const angle = (index / Math.max(1, remaining.length)) * 2 * Math.PI
+    const radius = level * spacing.x
+    result.push({
+      ...node,
+      position: {
+        x: centerX + radius * Math.cos(angle),
+        y: centerY + radius * Math.sin(angle)
+      }
+    })
   })
 
   return result
@@ -303,12 +385,18 @@ export function forceDirectedLayout(
     spacing = { x: 200, y: 200 }
   } = options
 
-  // Initialize positions randomly
+  // Initialize positions deterministically on a golden-angle spiral.
   const positions = new Map<string, { x: number; y: number }>()
-  nodes.forEach((node) => {
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+  const baseRadius = Math.min(width, height) / 2.6
+  const maxRadius = Math.min(width, height) / 2.2
+  nodes.forEach((node, index) => {
+    const ratio = nodes.length > 1 ? index / (nodes.length - 1) : 0
+    const radius = baseRadius * Math.sqrt(ratio)
+    const angle = index * goldenAngle
     positions.set(node.id, {
-      x: Math.random() * width,
-      y: Math.random() * height
+      x: width / 2 + radius * Math.cos(angle) + (ratio * maxRadius) / 4,
+      y: height / 2 + radius * Math.sin(angle)
     })
   })
 
@@ -383,4 +471,12 @@ export function forceDirectedLayout(
     ...node,
     position: positions.get(node.id) || { x: 0, y: 0 }
   }))
+}
+
+export type LayoutType = "hierarchical" | "radial" | "force"
+
+export function applyTreeLayout(type: LayoutType, nodes: Node[], edges: Edge[]): Node[] {
+  if (type === "radial") return radialLayout(nodes, edges)
+  if (type === "force") return forceDirectedLayout(nodes, edges)
+  return hierarchicalLayout(nodes, edges)
 }

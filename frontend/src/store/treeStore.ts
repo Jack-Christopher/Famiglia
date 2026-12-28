@@ -26,12 +26,15 @@ interface TreeState {
   nodes: Node[]
   edges: Edge[]
   selectedNode: Node | null
+  loading: boolean
+  error: string | null
   /** Centro de la vista actual (coords flow); si está definido, el próximo nodo nuevo se coloca aquí */
   initialPositionForNewNode: { x: number; y: number } | null
   setTreeId: (id: string | null) => void
   loadTree: (treeId: string) => Promise<void>
   setSelectedNode: (node: Node | null) => void
   setInitialPositionForNewNode: (pos: { x: number; y: number } | null) => void
+  clearTreeError: () => void
   updateNodes: (nodes: Node[]) => void
   updateEdges: (edges: Edge[]) => void
 }
@@ -43,10 +46,14 @@ export const useTreeStore = create<TreeState>((set, get) => ({
   nodes: [],
   edges: [],
   selectedNode: null,
+  loading: false,
+  error: null,
   initialPositionForNewNode: null,
   setTreeId: (id) => set({ treeId: id }),
   setInitialPositionForNewNode: (pos) => set({ initialPositionForNewNode: pos }),
+  clearTreeError: () => set({ error: null }),
   loadTree: async (treeId: string) => {
+    set({ loading: true, error: null })
     try {
       const [personsRes, relationshipsRes, layoutRes] = await Promise.all([
         getPersons(treeId),
@@ -194,10 +201,16 @@ export const useTreeStore = create<TreeState>((set, get) => ({
         persons,
         relationships,
         nodes: finalNodes,
-        edges: graphEdges
+        edges: graphEdges,
+        loading: false,
+        error: null,
       })
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to load tree", error)
+      set({
+        loading: false,
+        error: error.response?.data?.message || error.message || "Error al cargar el árbol",
+      })
     }
   },
   setSelectedNode: (node) => set({ selectedNode: node }),
@@ -207,16 +220,16 @@ export const useTreeStore = create<TreeState>((set, get) => ({
 
 function getEdgeColor(type: string): string {
   const colors: Record<string, string> = {
-    parent: "#1976d2",
-    child: "#1976d2",
-    spouse: "#d32f2f",
-    sibling: "#388e3c",
-    adopted_parent: "#7b1fa2",
-    adopted_child: "#7b1fa2",
-    step_parent: "#f57c00",
-    step_child: "#f57c00",
-    guardian: "#0288d1",
-    ward: "#0288d1"
+    parent: "#3B6FA8",
+    child: "#3B6FA8",
+    spouse: "#A35B0B",
+    sibling: "#5B7FA6",
+    adopted_parent: "#6B5B95",
+    adopted_child: "#6B5B95",
+    step_parent: "#B8731A",
+    step_child: "#B8731A",
+    guardian: "#2C6E8F",
+    ward: "#2C6E8F"
   }
-  return colors[type] || "#757575"
+  return colors[type] || "#78889B"
 }

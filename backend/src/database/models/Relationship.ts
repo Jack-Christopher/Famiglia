@@ -1,7 +1,7 @@
 const { Schema, model } = require("mongoose");
 
 const RelationshipSchema = new Schema({
-  tree_id: { type: Schema.Types.ObjectId, ref: 'Tree', required: true, index: true },
+  tree_id: { type: Schema.Types.ObjectId, ref: 'Tree', required: true },
   type: {
     type: String,
     required: true,
@@ -14,8 +14,8 @@ const RelationshipSchema = new Schema({
       'guardian', 'ward'
     ]
   },
-  from_person_id: { type: Schema.Types.ObjectId, ref: 'Person', required: true, index: true },
-  to_person_id: { type: Schema.Types.ObjectId, ref: 'Person', required: true, index: true },
+  from_person_id: { type: Schema.Types.ObjectId, ref: 'Person', required: true },
+  to_person_id: { type: Schema.Types.ObjectId, ref: 'Person', required: true },
   metadata: {
     date: { type: Date },
     location: { type: String },
@@ -26,9 +26,8 @@ const RelationshipSchema = new Schema({
   updated_at: { type: Date, default: Date.now }
 }, { collection: 'relationships', timestamps: true });
 
-RelationshipSchema.index({ tree_id: 1 });
 RelationshipSchema.index({ from_person_id: 1 });
 RelationshipSchema.index({ to_person_id: 1 });
-RelationshipSchema.index({ tree_id: 1, from_person_id: 1, to_person_id: 1 });
+RelationshipSchema.index({ tree_id: 1, from_person_id: 1, to_person_id: 1, type: 1 });
 
 module.exports = model('Relationship', RelationshipSchema);

@@ -32,7 +32,8 @@ services:
       MONGO_URI: mongodb://admin:password@db:27017/famiglia?authSource=admin
       JWT_SECRET: dev_secret_key_change_in_production_12345678901234567890
       NODE_ENV: development
-      CORS_ORIGINS: http://localhost:3000,http://localhost:3002
+      COOKIE_SECURE: "false"
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3002,http://localhost:4173
     depends_on:
       - db
     networks:

@@ -127,7 +127,7 @@ export function transformGraphForCouples(
       targetHandle: "left",
       type: "straight",
       data: spouseEdgeData,
-      style: { stroke: "#d32f2f" }
+      style: { stroke: "#A35B0B" }
     })
     newEdges.push({
       id: `edge-${id2}-${cid}`,
@@ -137,7 +137,7 @@ export function transformGraphForCouples(
       targetHandle: "right",
       type: "straight",
       data: spouseEdgeData,
-      style: { stroke: "#d32f2f" }
+      style: { stroke: "#A35B0B" }
     })
     const children = coupleChildren.get(cid)
     children?.forEach((childId) => {
@@ -154,7 +154,7 @@ export function transformGraphForCouples(
         type: "smoothstep",
         label: childLabel,
         data: { relationshipType: "parent" },
-        style: { stroke: "#1976d2" }
+        style: { stroke: "#3B6FA8" }
       })
     })
   })

@@ -10,8 +10,10 @@ const DEV_JWT_SECRET = "dev_only_jwt_secret_do_not_use_in_production_32chars";
 const DEV_CORS_ORIGINS = [
   "http://localhost:3000",
   "http://localhost:3002",
+  "http://localhost:4173",
   "http://127.0.0.1:3000",
   "http://127.0.0.1:3002",
+  "http://127.0.0.1:4173",
 ];
 
 function requireEnv(name: string): string {
@@ -63,6 +65,13 @@ if (isProduction && corsOrigins.length === 0) {
   );
 }
 
+const authCookieName = process.env.AUTH_COOKIE_NAME || "famiglia_session";
+const cookieSecure =
+  process.env.COOKIE_SECURE !== undefined
+    ? process.env.COOKIE_SECURE === "true"
+    : isProduction;
+const sessionTtlSeconds = 24 * 60 * 60;
+
 module.exports = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT) || 4000,
@@ -70,4 +79,7 @@ module.exports = {
   jwtSecret,
   corsOrigins,
   isProduction,
+  authCookieName,
+  cookieSecure,
+  sessionTtlSeconds,
 };

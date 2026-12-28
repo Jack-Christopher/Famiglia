@@ -30,6 +30,7 @@ services:
       PORT: 4000
       HOST: "0.0.0.0"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET requerido en .env}
+      COOKIE_SECURE: "false"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3002}
       # Prefer Atlas (or any URI) from .env; otherwise local Mongo with DB famiglia
       MONGO_URI: ${MONGO_URI:-mongodb://${MONGO_INITDB_ROOT_USERNAME:-admin}:${MONGO_INITDB_ROOT_PASSWORD}@db:27017/${MONGO_INITDB_DATABASE:-famiglia}?authSource=admin}

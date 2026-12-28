@@ -7,13 +7,6 @@ const apiProxy = {
     target: process.env.VITE_PROXY_TARGET || 'http://localhost:4000',
     changeOrigin: true,
     secure: false,
-    configure: (proxy: any) => {
-      proxy.on('proxyReq', (proxyReq: any, req: any) => {
-        if (req.headers.authorization) {
-          proxyReq.setHeader('Authorization', req.headers.authorization)
-        }
-      })
-    },
   },
 }
 

@@ -3,33 +3,27 @@ import { ThemeProvider } from "@mui/material/styles"
 import CssBaseline from "@mui/material/CssBaseline"
 import { SnackbarProvider } from "./contexts/SnackbarContext"
 import AppRoutes from "./routes/AppRoutes"
+import ErrorBoundary from "./components/ErrorBoundary"
 import { useAuthStore } from "./store/authStore"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { CircularProgress, Box } from "@mui/material"
 import { appTheme } from "./theme"
 
 function App() {
-  const [hasHydrated, setHasHydrated] = useState(false)
+  const authReady = useAuthStore((s) => s.authReady)
   const fetchProfile = useAuthStore((s) => s.fetchProfile)
-  const authUser = useAuthStore((s) => s.authUser)
 
   useEffect(() => {
-    const unsub = useAuthStore.persist.onFinishHydration(() => {
-      setHasHydrated(true)
-    })
-    if (useAuthStore.persist.hasHydrated()) {
-      setHasHydrated(true)
+    // Limpia sesiones antiguas que guardaban el JWT en localStorage.
+    try {
+      localStorage.removeItem("auth-storage")
+    } catch {
+      // localStorage puede no estar disponible en contextos restringidos.
     }
-    return unsub
-  }, [])
+    void fetchProfile()
+  }, [fetchProfile])
 
-  useEffect(() => {
-    if (hasHydrated && authUser?.token) {
-      fetchProfile()
-    }
-  }, [hasHydrated, authUser?.token, fetchProfile])
-
-  if (!hasHydrated) {
+  if (!authReady) {
     return (
       <ThemeProvider theme={appTheme}>
         <CssBaseline />
@@ -51,9 +45,11 @@ function App() {
     <ThemeProvider theme={appTheme}>
       <CssBaseline />
       <SnackbarProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
+        <ErrorBoundary>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </ErrorBoundary>
       </SnackbarProvider>
     </ThemeProvider>
   )

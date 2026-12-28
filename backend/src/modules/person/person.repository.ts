@@ -1,4 +1,5 @@
 const Person = require("../../database/models/Person");
+const { escapeRegExp } = require("../../shared/utils/escapeRegExp");
 
 module.exports = {
   async findAll(treeId: string) {
@@ -14,11 +15,15 @@ module.exports = {
   },
 
   async update(id: string, data: any) {
-    return Person.findByIdAndUpdate(id, data, { new: true }).lean();
+    return Person.findByIdAndUpdate(id, { $set: data }, { new: true }).lean();
   },
 
   async delete(id: string) {
     return Person.findByIdAndDelete(id);
+  },
+
+  async deleteByTree(treeId: string) {
+    return Person.deleteMany({ tree_id: treeId });
   },
 
   async updatePosition(id: string, position: { x: number; y: number }) {
@@ -26,13 +31,10 @@ module.exports = {
   },
 
   async search(treeId: string, query: string) {
-    const regex = new RegExp(query, 'i');
+    const regex = new RegExp(escapeRegExp(query), "i");
     return Person.find({
       tree_id: treeId,
-      $or: [
-        { first_name: regex },
-        { last_name: regex }
-      ]
+      $or: [{ first_name: regex }, { last_name: regex }],
     }).lean();
-  }
+  },
 };

@@ -1,16 +1,123 @@
+:root {
+  color-scheme: light;
+  --famiglia-blue: #1d4e89;
+  --famiglia-blue-dark: #0D2F55;
+  --famiglia-blue-light: #3B6FA8;
+  --famiglia-amber: #a35b0b;
+  --famiglia-gold: #e0a33e;
+  --famiglia-mist: #DCE7F4;
+  --famiglia-linen: #F5F1E8;
+  --famiglia-paper: #FFFDF8;
+  --famiglia-ink: #132238;
+  --famiglia-muted: #4C5F75;
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  font-family: "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Figtree", "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f8fafc;
+  background-color: var(--famiglia-linen);
+  color: var(--famiglia-ink);
+}
+
+::selection {
+  background: var(--famiglia-mist);
+  color: var(--famiglia-blue-dark);
+}
+
+:focus-visible {
+  outline: 3px solid rgba(29, 78, 137, 0.65);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(29, 78, 137, 0.28) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(29, 78, 137, 0.26);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
 
 code {
   font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace;
+}
+
+@keyframes famiglia-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes famiglia-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.landing-enter {
+  animation: famiglia-rise 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.landing-enter-delay-1 {
+  animation-delay: 0.12s;
+}
+
+.landing-enter-delay-2 {
+  animation-delay: 0.24s;
+}
+
+.landing-enter-delay-3 {
+  animation-delay: 0.36s;
+}
+
+.landing-tree-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: famiglia-draw 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .landing-tree-line {
+    stroke-dashoffset: 0;
+  }
 }

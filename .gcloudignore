@@ -28,3 +28,4 @@ frontend/nginx*.conf
 backend/mongod.conf
 backend/Dockerfile.dev
 frontend/Dockerfile.dev
+docs/

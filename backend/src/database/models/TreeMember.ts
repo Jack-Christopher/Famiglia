@@ -1,8 +1,8 @@
 const { Schema, model } = require("mongoose");
 
 const TreeMemberSchema = new Schema({
-  tree_id: { type: Schema.Types.ObjectId, ref: 'Tree', required: true, index: true },
-  user_id: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  tree_id: { type: Schema.Types.ObjectId, ref: 'Tree', required: true },
+  user_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   role: {
     type: String,
     required: true,

@@ -14,3 +14,8 @@ export async function getProfile() {
   const res = await api.get("/api/auth/profile")
   return res.data
 }
+
+export async function logout() {
+  const res = await api.post("/api/auth/logout")
+  return res.data
+}

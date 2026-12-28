@@ -1,7 +1,7 @@
 const { Schema, model } = require("mongoose");
 
 const PersonSchema = new Schema({
-  tree_id: { type: Schema.Types.ObjectId, ref: 'Tree', required: true, index: true },
+  tree_id: { type: Schema.Types.ObjectId, ref: 'Tree', required: true },
   first_name: { type: String, required: true },
   last_name: { type: String },
   birth_date: { type: Date },
@@ -18,7 +18,6 @@ const PersonSchema = new Schema({
   updated_at: { type: Date, default: Date.now }
 }, { collection: 'persons', timestamps: true });
 
-PersonSchema.index({ tree_id: 1 });
 PersonSchema.index({ tree_id: 1, first_name: 1, last_name: 1 });
 
 module.exports = model('Person', PersonSchema);

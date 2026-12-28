@@ -31,7 +31,7 @@ module.exports = {
   },
 
   async update(id: string, data: any) {
-    return Tree.findByIdAndUpdate(id, data, { new: true }).lean();
+    return Tree.findByIdAndUpdate(id, data, { new: true, runValidators: true }).lean();
   },
 
   async updateNodePositions(id: string, positions: Record<string, { x: number; y: number }>) {

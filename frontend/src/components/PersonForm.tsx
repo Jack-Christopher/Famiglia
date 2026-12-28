@@ -10,17 +10,15 @@ import {
   Box
 } from "@mui/material"
 import { createPerson, updatePerson, getPerson } from "@/services/api/person"
+import { createSuggestion } from "@/services/api/suggestion"
 import { useTreeStore } from "@/store/treeStore"
-import { format, parse, isValid } from "date-fns"
+import { useSnackbar } from "@/contexts/SnackbarContext"
+import { parse, isValid } from "date-fns"
 import DateField from "./DateField"
+import { formatDisplayDate } from "@/utils/date"
 
 function toDisplayDate(isoDate: string | undefined): string {
-  if (!isoDate) return ""
-  try {
-    return format(new Date(isoDate), "dd/MM/yyyy")
-  } catch {
-    return ""
-  }
+  return formatDisplayDate(isoDate)
 }
 
 interface PersonFormProps {
@@ -29,6 +27,8 @@ interface PersonFormProps {
   personId?: string
   treeId: string
   initialPosition?: { x: number; y: number }
+  /** Si es true, el formulario crea una sugerencia en lugar de modificar directamente. */
+  suggestionMode?: boolean
 }
 
 export default function PersonForm({
@@ -36,7 +36,8 @@ export default function PersonForm({
   onClose,
   personId,
   treeId,
-  initialPosition
+  initialPosition,
+  suggestionMode = false
 }: PersonFormProps) {
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
@@ -45,7 +46,9 @@ export default function PersonForm({
   const [gender, setGender] = useState<"male" | "female" | "other" | "unknown">("unknown")
   const [notes, setNotes] = useState("")
   const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState("")
   const { loadTree } = useTreeStore()
+  const { showError, showSuccess } = useSnackbar()
 
   useEffect(() => {
     if (open && personId) {
@@ -73,42 +76,66 @@ export default function PersonForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setFormError("")
 
     try {
       const data: any = {
-        tree_id: treeId,
-        first_name: firstName,
+        first_name: firstName.trim(),
         last_name: lastName,
         gender,
         notes
       }
 
       if (birthDate) {
-        try {
-          const parsed = parse(birthDate, "dd/MM/yyyy", new Date())
-          if (isValid(parsed)) data.birth_date = parsed.toISOString()
-        } catch { /* ignore */ }
+        const parsed = parse(birthDate, "dd/MM/yyyy", new Date())
+        if (!isValid(parsed)) {
+          throw new Error("Fecha de nacimiento inválida (usa dd/mm/aaaa)")
+        }
+        data.birth_date = parsed.toISOString()
+      } else {
+        data.birth_date = null
       }
       if (deathDate) {
-        try {
-          const parsed = parse(deathDate, "dd/MM/yyyy", new Date())
-          if (isValid(parsed)) data.death_date = parsed.toISOString()
-        } catch { /* ignore */ }
+        const parsed = parse(deathDate, "dd/MM/yyyy", new Date())
+        if (!isValid(parsed)) {
+          throw new Error("Fecha de fallecimiento inválida (usa dd/mm/aaaa)")
+        }
+        data.death_date = parsed.toISOString()
+      } else {
+        data.death_date = null
+      }
+      if (data.birth_date && data.death_date && new Date(data.death_date) < new Date(data.birth_date)) {
+        throw new Error("La fecha de fallecimiento no puede ser anterior al nacimiento")
       }
       if (initialPosition) {
         data.position = initialPosition
       }
 
-      if (personId) {
-        await updatePerson(personId, data)
+      if (suggestionMode) {
+        await createSuggestion({
+          tree_id: treeId,
+          type: personId ? "update" : "create",
+          entity: "person",
+          ...(personId ? { person_id: personId } : {}),
+          data
+        })
+        showSuccess("Sugerencia enviada para revisión")
       } else {
-        await createPerson(data)
+        if (personId) {
+          await updatePerson(personId, data)
+        } else {
+          await createPerson({ tree_id: treeId, ...data })
+        }
+        await loadTree(treeId)
+        showSuccess(personId ? "Persona actualizada" : "Persona creada")
       }
-
-      await loadTree(treeId)
       onClose()
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to save person", error)
+      const message =
+        error.response?.data?.message || error.message || "Error al guardar la persona"
+      setFormError(message)
+      showError(message)
     } finally {
       setLoading(false)
     }
@@ -117,9 +144,20 @@ export default function PersonForm({
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <form onSubmit={handleSubmit}>
-        <DialogTitle>{personId ? "Editar persona" : "Añadir persona"}</DialogTitle>
+        <DialogTitle>
+          {suggestionMode
+            ? personId
+              ? "Sugerir edición de persona"
+              : "Sugerir nueva persona"
+            : personId
+              ? "Editar persona"
+              : "Añadir persona"}
+        </DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
+            {formError && (
+              <Box sx={{ color: "error.main", fontSize: 14 }}>{formError}</Box>
+            )}
             <TextField
               label="Nombre"
               value={firstName}
@@ -170,7 +208,7 @@ export default function PersonForm({
         <DialogActions>
           <Button onClick={onClose}>Cancelar</Button>
           <Button type="submit" variant="contained" disabled={loading}>
-            {personId ? "Actualizar" : "Crear"}
+            {suggestionMode ? "Enviar sugerencia" : personId ? "Actualizar" : "Crear"}
           </Button>
         </DialogActions>
       </form>

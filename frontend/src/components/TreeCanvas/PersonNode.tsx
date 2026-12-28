@@ -1,7 +1,8 @@
 import { memo } from "react"
 import { Handle, Position, Node, NodeProps } from "@xyflow/react"
 import { Card, CardContent, Typography, Avatar, Box } from "@mui/material"
-import { format } from "date-fns"
+import { brand } from "@/theme"
+import { formatDisplayDate } from "@/utils/date"
 
 export type PersonNodeData = {
   label: string
@@ -33,12 +34,14 @@ function PersonNode({ data }: NodeProps<PersonFlowNode>) {
           minWidth: 150,
           maxWidth: 200,
           cursor: "pointer",
-          borderRadius: 2,
-          boxShadow: "0 2px 8px rgba(15, 23, 42, 0.08)",
+          borderRadius: 2.5,
+          border: "1px solid rgba(29, 78, 137, 0.14)",
+          boxShadow: "0 2px 8px rgba(13, 47, 85, 0.08)",
           "&:hover": {
-            boxShadow: "0 8px 24px rgba(15, 23, 42, 0.12)"
+            boxShadow: "0 10px 24px rgba(13, 47, 85, 0.14)",
+            borderColor: "rgba(29, 78, 137, 0.28)"
           },
-          transition: "box-shadow 0.2s ease"
+          transition: "box-shadow 0.2s ease, border-color 0.2s ease"
         }}
       >
         <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
@@ -46,7 +49,17 @@ function PersonNode({ data }: NodeProps<PersonFlowNode>) {
             {data.photo ? (
               <Avatar src={data.photo} sx={{ width: 32, height: 32, mr: 1 }} />
             ) : (
-              <Avatar sx={{ width: 32, height: 32, mr: 1 }}>
+              <Avatar
+                sx={{
+                  width: 32,
+                  height: 32,
+                  mr: 1,
+                  bgcolor: brand.mist,
+                  color: brand.blueDark,
+                  fontWeight: 700,
+                  fontSize: 13
+                }}
+              >
                 {data.firstName?.[0] || "?"}
               </Avatar>
             )}
@@ -56,12 +69,12 @@ function PersonNode({ data }: NodeProps<PersonFlowNode>) {
           </Box>
           {data.birthDate && (
             <Typography variant="caption" color="text.secondary">
-              n. {format(new Date(data.birthDate), "dd/MM/yyyy")}
+              n. {formatDisplayDate(data.birthDate)}
             </Typography>
           )}
           {data.deathDate && (
             <Typography variant="caption" color="text.secondary" display="block">
-              f. {format(new Date(data.deathDate), "dd/MM/yyyy")}
+              f. {formatDisplayDate(data.deathDate)}
             </Typography>
           )}
         </CardContent>
